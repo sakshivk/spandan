@@ -13,6 +13,7 @@ import TermsCheckbox from '../components/TermsCheckbox'
 import { TERMS_TICKED_KEY } from '../content/terms.js'
 import { ArrowLeft, ChartColumn, Check, GraduationCap, Lock as LockIcon, Mic, Moon, Presentation, Sun, Target, Zap } from 'lucide-react'
 import { Ico, renderIcon } from '../components/icons'
+import { takeReturnTo, pendingJoinCode } from '../lib/returnTo'
 
 // Password requirements for registration
 const PASSWORD_REQUIREMENTS = [
@@ -41,6 +42,8 @@ function AuthPage() {
   const { isDark, toggleTheme } = useThemeStore()
   const socket = useSocketStore(state => state.socket)
   const isMobile = useIsMobile()
+  // Room code from a join link opened before signing in (shown as a banner; null otherwise)
+  const [joinCode] = useState(() => pendingJoinCode())
 
   const [step, setStep] = useState('auth')
   const [isLogin, setIsLogin] = useState(true)
@@ -86,7 +89,7 @@ function AuthPage() {
 
   useEffect(() => {
     if (isAuthenticated && token) {
-      navigate(user?.role === 'teacher' ? '/teacher' : '/student')
+      navigate(takeReturnTo(user?.role))
     }
   }, [isAuthenticated, token, navigate, user])
 
@@ -121,12 +124,9 @@ function AuthPage() {
     if (isLogin) {
       try {
         const data = await login(formData.email, formData.password)
-        // Navigate based on actual role from backend response, not local user state
-        if (data.user?.role === 'teacher') {
-          navigate('/teacher')
-        } else {
-          navigate('/student')
-        }
+        // Navigate based on actual role from backend response, not local user state.
+        // A saved join link (opened before signing in) takes priority over the dashboard.
+        navigate(takeReturnTo(data.user?.role))
       } catch (err) {
         setValidationError(err.message || 'Login failed')
       }
@@ -163,7 +163,7 @@ function AuthPage() {
         setPendingMsg(data.message || 'Your teacher account is pending admin approval. You can sign in once an administrator approves it.')
         return
       }
-      navigate(data.user?.role === 'teacher' ? '/teacher' : '/student')
+      navigate(takeReturnTo(data.user?.role))
     } catch (err) {
       setValidationError(err.message || 'Registration failed')
     }
@@ -244,8 +244,8 @@ function AuthPage() {
   // Shared input styles (token-driven), with accent focus/blur handlers
   const inputStyle = {
     width: '100%',
-    padding: '11px 14px',
-    fontSize: '15px',
+    padding: '13px 14px',
+    fontSize: '16px',
     border: '1px solid var(--border-color)',
     borderRadius: '12px',
     outline: 'none',
@@ -265,16 +265,16 @@ function AuthPage() {
 
   const labelStyle = {
     display: 'block',
-    fontSize: '13px',
+    fontSize: '15px',
     fontWeight: '600',
-    color: 'var(--text-secondary)',
+    color: 'var(--text-primary)',
     marginBottom: '8px'
   }
 
   const primaryButtonStyle = (disabled) => ({
     width: '100%',
-    padding: '13px 18px',
-    fontSize: '15px',
+    padding: '15px 18px',
+    fontSize: '17px',
     fontWeight: '600',
     background: 'var(--accent-gradient)',
     color: '#fff',
@@ -482,7 +482,7 @@ function AuthPage() {
               {showForgotPassword ? 'Reset Password' : otpSent ? 'Verify your email' : isLogin ? 'Welcome Back' : 'Create Account'}
             </h1>
             <p style={{
-              fontSize: '14px',
+              fontSize: '15px',
               color: 'var(--text-secondary)'
             }}>
               {showForgotPassword
@@ -491,9 +491,26 @@ function AuthPage() {
                   ? `Enter the 6-digit code sent to ${formData.email}`
                   : isLogin
                     ? 'Sign in to continue to your dashboard'
-                    : 'Join Spandan to start creating polls'}
+                    : 'Create an account to join sessions or run your own'}
             </p>
           </div>
+
+          {/* Opened a join link while signed out: tell them where they are headed */}
+          {joinCode && !showForgotPassword && (
+            <div role="status" style={{
+              background: isDark ? 'rgba(59,130,246,0.15)' : '#eff6ff',
+              border: `1px solid ${isDark ? 'rgba(59,130,246,0.35)' : '#bfdbfe'}`,
+              borderRadius: 'var(--radius-sm)',
+              padding: '14px 16px',
+              marginBottom: '20px',
+              color: isDark ? '#bfdbfe' : '#1e3a8a',
+              fontSize: '16px',
+              lineHeight: 1.5
+            }}>
+              You are joining session <strong style={{ letterSpacing: '2px' }}>{joinCode}</strong>.<br />
+              {isLogin ? 'Sign in below. New here? Choose Sign up.' : 'Create your account and you will go straight in.'}
+            </div>
+          )}
 
           {/* Session-expiry notice (shown when the app dropped an expired token, not a login error) */}
           {sessionExpired && !validationError && !error && (
@@ -720,47 +737,54 @@ function AuthPage() {
               {!isLogin && (
                 <div style={{ marginBottom: '24px' }}>
                   <label style={labelStyle}>
-                    Want to ...
+                    How will you use Spandan?
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, role: 'student' })}
-                      style={{
-                        padding: '13px',
-                        fontSize: '15px',
-                        fontWeight: '600',
-                        background: formData.role === 'student'
-                          ? 'var(--accent-gradient)'
-                          : 'transparent',
-                        color: formData.role === 'student' ? 'white' : 'var(--text-secondary)',
-                        border: `1px solid ${formData.role === 'student' ? 'transparent' : 'var(--border-color)'}`,
-                        borderRadius: '12px',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <Ico as={GraduationCap} /> Learn
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, role: 'teacher' })}
-                      style={{
-                        padding: '13px',
-                        fontSize: '15px',
-                        fontWeight: '600',
-                        background: formData.role === 'teacher'
-                          ? 'var(--accent-gradient)'
-                          : 'transparent',
-                        color: formData.role === 'teacher' ? 'white' : 'var(--text-secondary)',
-                        border: `1px solid ${formData.role === 'teacher' ? 'transparent' : 'var(--border-color)'}`,
-                        borderRadius: '12px',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <Ico as={Presentation} /> Teach
-                    </button>
+                  <div role="radiogroup" aria-label="How will you use Spandan?" style={{ display: 'grid', gap: '10px' }}>
+                    {[
+                      { value: 'student', icon: GraduationCap, title: "I'm joining a session", hint: 'Answer questions during a talk or class. Most people choose this.' },
+                      { value: 'teacher', icon: Presentation, title: "I'm running a session", hint: 'Host a session and launch questions. Needs approval from the Spandan team.' }
+                    ].map(({ value, icon, title, hint }) => {
+                      const selected = formData.role === value
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setFormData({ ...formData, role: value })}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                            width: '100%',
+                            textAlign: 'left',
+                            padding: '14px 16px',
+                            background: selected ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent',
+                            color: 'var(--text-primary)',
+                            border: `2px solid ${selected ? 'var(--accent)' : 'var(--border-color)'}`,
+                            borderRadius: '12px',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <span aria-hidden="true" style={{
+                            flexShrink: 0, marginTop: '2px', width: '22px', height: '22px', borderRadius: '50%',
+                            border: `2px solid ${selected ? 'var(--accent)' : 'var(--border-color)'}`,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                          }}>
+                            {selected && <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent)' }} />}
+                          </span>
+                          <span>
+                            <span style={{ display: 'block', fontSize: '17px', fontWeight: 700 }}>
+                              <Ico as={icon} /> {title}
+                            </span>
+                            <span style={{ display: 'block', fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.45 }}>
+                              {hint}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               )}

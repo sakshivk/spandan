@@ -24,7 +24,8 @@ import { transcribeAudio, getTranscriptionStatus, convertWebMToWav } from '../se
 import { requestQuestionGeneration, fetchAllRoomQuestions, logQuestionReviews } from '../services/questionService'
 import { startMeetingCapture } from '../lib/meetingAudio'
 import { API_URL } from '../config.js'
-import { ArrowLeft, Check, Clapperboard, Copy, FileText, Headphones, Hourglass, LoaderCircle, Mic as MicIcon, MicOff, MonitorSpeaker, Pause, PenLine, Play, RefreshCw, Settings, Square, Timer, Trophy, Users, X } from 'lucide-react'
+import { ArrowLeft, Check, Clapperboard, Copy, FileText, Headphones, Hourglass, Link as LinkIcon, LoaderCircle, Mic as MicIcon, MicOff, MonitorSpeaker, Pause, PenLine, Play, RefreshCw, Settings, Square, Timer, Trophy, Users, X } from 'lucide-react'
+import { joinLinkFor } from '../lib/returnTo'
 import { Ico } from '../components/icons'
 
 function RoomDetailPage() {
@@ -566,7 +567,15 @@ function RoomDetailPage() {
 
   const copyRoomCode = () => {
     navigator.clipboard.writeText(room.code)
-    setCopied(true)
+    setCopied('code')
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  // A link participants can just click: it opens the join page with the code filled in
+  // (and brings them back to it after sign-in if they are signed out).
+  const copyJoinLink = () => {
+    navigator.clipboard.writeText(joinLinkFor(room.code))
+    setCopied('link')
     setTimeout(() => setCopied(false), 2000)
   }
 
@@ -1401,17 +1410,32 @@ function RoomDetailPage() {
               <span style={{ fontSize: '28px', fontWeight: '700', color: codeColor, letterSpacing: '4px' }}>
                 {room.code}
               </span>
-              <button onClick={copyRoomCode} disabled={isEnded} style={{
-                padding: '4px 12px',
-                background: isEnded ? '#9ca3af' : (copied ? '#10b981' : 'var(--accent-solid)'),
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                fontSize: '12px',
-                cursor: isEnded ? 'not-allowed' : 'pointer'
-              }}>
-                {copied ? <><Ico as={Check} /> Copied</> : <><Ico as={Copy} /> Copy</>}
-              </button>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button onClick={copyRoomCode} disabled={isEnded} title="Copy the 6-character room code" style={{
+                  padding: '6px 12px',
+                  background: isEnded ? '#9ca3af' : (copied === 'code' ? '#10b981' : 'var(--accent-solid)'),
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: isEnded ? 'not-allowed' : 'pointer'
+                }}>
+                  {copied === 'code' ? <><Ico as={Check} /> Copied</> : <><Ico as={Copy} /> Copy code</>}
+                </button>
+                <button onClick={copyJoinLink} disabled={isEnded} title="Copy a link participants can click to join" style={{
+                  padding: '6px 12px',
+                  background: isEnded ? '#9ca3af' : (copied === 'link' ? '#10b981' : 'var(--accent-solid)'),
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: isEnded ? 'not-allowed' : 'pointer'
+                }}>
+                  {copied === 'link' ? <><Ico as={Check} /> Copied</> : <><Ico as={LinkIcon} /> Copy join link</>}
+                </button>
+              </div>
             </div>
 
             {/* Live participant count — seeded on load, kept current by room:joined / room:left */}

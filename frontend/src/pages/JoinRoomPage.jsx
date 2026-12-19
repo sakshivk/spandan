@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import useAuthStore from '../stores/authStore'
 import useSocketStore from '../stores/socketStore'
 import useRoomStore from '../stores/roomStore'
@@ -15,7 +15,11 @@ function JoinRoomPage() {
   const { joinRoomByCode, setAuthToken } = useRoomStore()
   const isMobile = useIsMobile()
 
-  const [roomCode, setRoomCode] = useState('')
+  // A shared join link (/student/join-room?code=ABC123) pre-fills the code and joins automatically.
+  const [searchParams] = useSearchParams()
+  const linkCode = (searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+  const autoJoinTried = useRef(false)
+  const [roomCode, setRoomCode] = useState(linkCode)
   const [isJoining, setIsJoining] = useState(false)
   const [error, setError] = useState('')
   const [joinedRoom, setJoinedRoom] = useState(null)
@@ -27,8 +31,9 @@ function JoinRoomPage() {
     }
   }, [token])
 
-  const handleJoinRoom = async () => {
-    if (!roomCode.trim()) {
+  const handleJoinRoom = async (codeArg) => {
+    const code = (typeof codeArg === 'string' ? codeArg : roomCode).trim().toUpperCase()
+    if (!code) {
       setError('Please enter a room code')
       return
     }
@@ -37,7 +42,7 @@ function JoinRoomPage() {
     setError('')
 
     try {
-      const room = await joinRoomByCode(roomCode.trim().toUpperCase())
+      const room = await joinRoomByCode(code)
       setJoinedRoom(room)
       joinRoom(room.code, user._id)
       navigate(`/student/session/${room.code}`)
@@ -47,6 +52,14 @@ function JoinRoomPage() {
       setIsJoining(false)
     }
   }
+
+  // Join once, as soon as the token is ready, when the page was opened from a join link.
+  useEffect(() => {
+    if (token && linkCode.length === 6 && !autoJoinTried.current) {
+      autoJoinTried.current = true
+      handleJoinRoom(linkCode)
+    }
+  }, [token])
 
   const handleLeaveRoom = () => {
     if (joinedRoom) {

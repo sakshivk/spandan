@@ -21,6 +21,7 @@ function StudentDashboard() {
   
   const [roomCode, setRoomCode] = useState('')
   const [isJoining, setIsJoining] = useState(false)
+  const [joinError, setJoinError] = useState('')
   const [stats, setStats] = useState({
     totalRooms: 0,
     pollsTaken: 0,
@@ -58,6 +59,7 @@ function StudentDashboard() {
   const handleJoinRoom = async () => {
     if (!roomCode.trim()) return
     setIsJoining(true)
+    setJoinError('')
     try {
       // First validate the room exists via API
       const room = await joinRoomByCode(roomCode.trim().toUpperCase())
@@ -67,6 +69,7 @@ function StudentDashboard() {
       navigate(`/student/session/${room.code}`)
     } catch (err) {
       console.error('Failed to join room:', err)
+      setJoinError(err.message || 'Could not join. Please check the code and try again.')
     } finally {
       setIsJoining(false)
     }
@@ -124,17 +127,22 @@ function StudentDashboard() {
                 type="text"
                 className="app-input"
                 value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                onChange={(e) => { setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setJoinError('') }}
                 onKeyDown={(e) => e.key === 'Enter' && handleJoinRoom()}
                 placeholder="ROOM CODE"
                 aria-label="Room code"
                 maxLength={8}
                 style={inputStyle({ flex: 1, fontSize: '18px', fontWeight: 700, letterSpacing: '0.3em', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', padding: '13px 16px', textAlign: isMobile ? 'center' : 'left' })}
               />
-              <button onClick={handleJoinRoom} disabled={joinDisabled} style={primaryButton(joinDisabled, { padding: '13px 26px', fontSize: '15px' })}>
+              <button onClick={handleJoinRoom} disabled={joinDisabled} style={primaryButton(joinDisabled, { padding: '14px 26px', fontSize: '17px' })}>
                 {isJoining ? 'Joining…' : 'Join Room →'}
               </button>
             </div>
+            {joinError && (
+              <div role="alert" style={{ marginTop: '12px', background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: '12px', padding: '12px 14px', color: '#dc2626', fontSize: '15px', lineHeight: 1.4 }}>
+                {joinError}
+              </div>
+            )}
           </div>
 
           {/* Active Joined Rooms Section */}

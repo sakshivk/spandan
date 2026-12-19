@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import useAuthStore from '../stores/authStore'
+import { saveReturnTo, clearReturnTo } from '../lib/returnTo'
 
 function ProtectedRoute({ children, allowedRoles }) {
   const { token, user, isAuthenticated } = useAuthStore()
+  const location = useLocation()
   const [ hydrated, setHydrated ] = useState(false)
   
   // Wait for Zustand persistence to rehydrate
@@ -38,6 +40,8 @@ function ProtectedRoute({ children, allowedRoles }) {
   
   // Not authenticated - redirect to login
   if (!token || !isAuthenticated) {
+    // Remember where they were going (e.g. a shared join link) so sign-in brings them back here.
+    saveReturnTo(location.pathname + location.search)
     return <Navigate to="/" replace />
   }
   
@@ -46,6 +50,8 @@ function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/" replace />
   }
   
+  // Signed in and allowed here: any saved "return to" link has done its job.
+  clearReturnTo()
   return children
 }
 
